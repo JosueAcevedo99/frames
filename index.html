@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Metiche — Extractor de Fotogramas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0A0A0F;
+      --surface: #141419;
+      --surface2: #1C1C24;
+      --red: #FF3D5A;
+      --yellow: #FFD93D;
+      --text: #F0F0F5;
+      --muted: #6E6E85;
+      --border: #2A2A35;
+      --radius: 10px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-mark {
+      width: 34px;
+      height: 34px;
+      background: var(--red);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .logo-mark svg { width: 18px; height: 18px; fill: white; }
+
+    .logo-text {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .logo-text span { color: var(--red); }
+
+    .logo-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      margin-left: auto;
+    }
+
+    /* Botones de header */
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .btn-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      border: none;
+    }
+
+    .btn-header svg { width: 14px; height: 14px; stroke: currentColor; flex-shrink: 0; }
+
+    .btn-import {
+      background: var(--red);
+      color: white;
+    }
+    .btn-import:hover { opacity: 0.85; }
+
+    .btn-clear {
+      background: var(--surface2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-clear:hover { border-color: var(--red); color: var(--text); }
+    .btn-clear:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* ── MAIN ── */
+    main {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      margin-bottom: 40px;
+    }
+    .hero h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(26px, 5vw, 40px);
+      font-weight: 700;
+      letter-spacing: -1px;
+      line-height: 1.1;
+      margin-bottom: 10px;
+    }
+    .hero h1 em { font-style: normal; color: var(--red); }
+    .hero p { color: var(--muted); max-width: 500px; font-size: 14px; }
+
+    /* ── STEP LABEL ── */
+    .step-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .step-num {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      display: grid; place-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; color: var(--muted); flex-shrink: 0;
+    }
+    .step-num.active { background: var(--red); border-color: var(--red); color: white; }
+    .step-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 12px; font-weight: 600;
+      letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted);
+    }
+    .step-title.active { color: var(--text); }
+
+    /* ── UPLOAD ── */
+    .upload-section { margin-bottom: 36px; }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--red);
+      background: #1a0a0e;
+    }
+    .drop-zone.has-video {
+      border-style: solid;
+      border-color: var(--border);
+      padding: 0;
+      cursor: default;
+    }
+
+    .drop-icon {
+      width: 50px; height: 50px; border-radius: 12px;
+      background: var(--surface2);
+      display: grid; place-items: center; margin: 0 auto 14px;
+    }
+    .drop-icon svg { width: 24px; height: 24px; stroke: var(--red); }
+    .drop-label { font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .drop-sub { font-size: 13px; color: var(--muted); }
+    .drop-sub strong { color: var(--red); font-weight: 500; }
+
+    #file-input { display: none; }
+
+    /* ── VIDEO PREVIEW — soporta vertical y horizontal ── */
+    .video-preview-wrap {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border-radius: var(--radius) var(--radius) 0 0;
+      overflow: hidden;
+      /* La altura se calcula dinámicamente por JS según el aspect ratio del video */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Para video vertical (9:16): centramos en un contenedor con max-height */
+    .video-preview-wrap.is-vertical {
+      background: #000;
+      padding: 0;
+    }
+
+    #video-preview {
+      display: block;
+      /* Se sobreescribe por JS según orientación */
+    }
+
+    /* Horizontal: ancho completo, altura limitada */
+    .video-preview-wrap.is-horizontal #video-preview {
+      width: 100%;
+      max-height: 340px;
+      object-fit: contain;
+    }
+
+    /* Vertical: altura fija, ancho auto centrado */
+    .video-preview-wrap.is-vertical #video-preview {
+      height: 400px;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      margin: 0 auto;
+    }
+
+    .video-info-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--surface2);
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .video-name {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      max-width: 240px;
+    }
+    .video-meta { display: flex; gap: 8px; flex-shrink: 0; }
+    .meta-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px; padding: 2px 9px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--muted);
+    }
+    .meta-chip.ok { color: var(--yellow); border-color: #3d3420; }
+    .meta-chip.err { color: var(--red); border-color: #3d1020; }
+    .meta-chip.orient { color: #7eb8f7; border-color: #1a2a3d; }
+
+    /* ── SCANNER ── */
+    .scanner-overlay {
+      position: absolute; inset: 0;
+      background: rgba(10,10,15,0.78);
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 14px; z-index: 10;
+    }
+    .scanner-overlay.active { display: flex; }
+
+    .scanner-line {
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--red), transparent);
+      box-shadow: 0 0 12px var(--red);
+      animation: scan 1.8s ease-in-out infinite; top: 0;
+    }
+    @keyframes scan {
+      0%   { top: 0%; opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+    .scanner-text {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px; font-weight: 600; color: var(--text); z-index: 1;
+    }
+    .scanner-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; color: var(--red); z-index: 1;
+    }
+    .progress-bar-wrap {
+      width: 200px; height: 4px;
+      background: var(--surface2); border-radius: 2px; overflow: hidden; z-index: 1;
+    }
+    .progress-bar-fill {
+      height: 100%; background: var(--red);
+      border-radius: 2px; transition: width 0.3s ease; width: 0%;
+    }
+
+    /* ── EXTRACT BUTTON ── */
+    .extract-btn {
+      width: 100%; margin-top: 14px; padding: 14px 24px;
+      background: var(--red); border: none; border-radius: var(--radius);
+      color: white; font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .extract-btn:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
+    .extract-btn:active:not(:disabled) { transform: translateY(0); }
+    .extract-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    .extract-btn svg { width: 18px; height: 18px; stroke: white; }
+
+    /* ── FRAMES SECTION ── */
+    .frames-section { margin-bottom: 36px; }
+
+    .frames-toolbar {
+      display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 14px;
+      flex-wrap: wrap; gap: 10px;
+    }
+    .frames-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; color: var(--muted);
+    }
+    .frames-count strong { color: var(--yellow); }
+
+    .toolbar-actions { display: flex; gap: 8px; }
+    .btn-ghost {
+      background: none; border: 1px solid var(--border); border-radius: 6px;
+      color: var(--muted); font-size: 12px; font-family: 'Inter', sans-serif;
+      padding: 5px 12px; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .btn-ghost:hover { border-color: var(--red); color: var(--text); }
+
+    /* FRAMES GRID — columnas se adaptan al aspect ratio del video */
+    .frames-grid {
+      display: grid;
+      gap: 10px;
+    }
+    /* Horizontal: minmax más ancho */
+    .frames-grid.grid-horizontal {
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    }
+    /* Vertical: columnas más estrechas para que quepan más */
+    .frames-grid.grid-vertical {
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    }
+
+    .frame-card {
+      position: relative; border-radius: var(--radius); overflow: hidden;
+      background: var(--surface); border: 2px solid var(--border);
+      cursor: pointer; transition: border-color 0.15s, transform 0.15s;
+    }
+    /* El aspect-ratio se aplica dinámicamente según orientación del video */
+    .frame-card.card-horizontal { aspect-ratio: 16/9; }
+    .frame-card.card-vertical   { aspect-ratio: 9/16; }
+
+    .frame-card:hover { transform: translateY(-2px); }
+    .frame-card.selected { border-color: var(--yellow); }
+    .frame-card.selected::after {
+      content: ''; position: absolute; inset: 0;
+      background: rgba(255, 217, 61, 0.08); pointer-events: none;
+    }
+    .frame-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .frame-timecode {
+      position: absolute; bottom: 5px; left: 5px;
+      background: rgba(0,0,0,0.78); backdrop-filter: blur(4px);
+      color: white; font-family: 'JetBrains Mono', monospace;
+      font-size: 9px; padding: 2px 6px; border-radius: 4px;
+    }
+    .frame-check {
+      position: absolute; top: 5px; right: 5px;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.3);
+      display: grid; place-items: center; transition: all 0.15s;
+    }
+    .frame-card.selected .frame-check { background: var(--yellow); border-color: var(--yellow); }
+    .frame-check svg { width: 11px; height: 11px; stroke: white; opacity: 0; transition: opacity 0.15s; }
+    .frame-card.selected .frame-check svg { opacity: 1; }
+
+    /* ── FRAME SELECTOR ── */
+    .frame-selector {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .frame-selector.visible { display: flex; }
+
+    .frame-selector-label {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .frame-selector select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      padding: 7px 32px 7px 12px;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236E6E85' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      min-width: 160px;
+    }
+    .frame-selector select:focus,
+    .frame-selector select:hover { border-color: var(--red); }
+    .frame-selector select option { background: #1C1C24; }
+
+    .frame-selector-hint {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .frame-selector-hint strong {
+      color: var(--yellow);
+      font-weight: 500;
+    }
+
+    .default-badge {
+      font-size: 10px;
+      background: #1a2a1a;
+      color: #6abf6a;
+      border: 1px solid #2a4a2a;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: 'JetBrains Mono', monospace;
+      margin-left: 4px;
+    }
+
+    /* ── DOWNLOAD SECTION ── */
+    .download-section { margin-bottom: 40px; }
+
+    .download-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+    }
+    .download-info p {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px; font-weight: 600; margin-bottom: 3px;
+    }
+    .download-info span { font-size: 13px; color: var(--muted); }
+    .download-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .btn-primary {
+      padding: 11px 20px; background: var(--yellow); border: none;
+      border-radius: 8px; color: #0A0A0F;
+      font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+      display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .btn-primary:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+    .btn-primary svg { width: 14px; height: 14px; stroke: #0A0A0F; }
+
+    .btn-secondary {
+      padding: 11px 20px; background: none; border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text);
+      font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+      display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--yellow); color: var(--yellow); }
+    .btn-secondary:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-secondary svg { width: 14px; height: 14px; stroke: currentColor; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 11px 18px;
+      font-size: 13px; font-weight: 500; transition: transform 0.3s ease;
+      z-index: 100; white-space: nowrap; display: flex; align-items: center; gap: 8px;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.success { border-color: var(--yellow); }
+    .toast.success .toast-dot { background: var(--yellow); }
+    .toast-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+
+    /* ── HIDDEN ── */
+    .hidden { display: none !important; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 600px) {
+      .frames-grid.grid-horizontal { grid-template-columns: repeat(2, 1fr); }
+      .frames-grid.grid-vertical   { grid-template-columns: repeat(3, 1fr); }
+      .download-panel { flex-direction: column; align-items: flex-start; }
+      .logo-sub { display: none; }
+      .hero h1 { font-size: 24px; }
+      main { padding: 28px 16px 60px; }
+      .btn-header span { display: none; }
+      .btn-header { padding: 7px 10px; }
+      .video-preview-wrap.is-vertical #video-preview { height: 280px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .scanner-line { animation: none; top: 50%; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">
+    <svg viewBox="0 0 24 24"><path d="M15 10l4.553-2.07A2 2 0 0122 9.76v4.48a2 2 0 01-2.447 1.83L15 14M3 8a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/></svg>
+  </div>
+  <div class="logo-text">Metiche <span>Frames</span></div>
+  <div class="logo-sub">v1.1</div>
+
+  <div class="header-actions">
+    <button class="btn-header btn-clear" id="btn-reset" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+        <path d="M3 3v5h5"/>
+      </svg>
+      <span>Reiniciar</span>
+    </button>
+    <button class="btn-header btn-import" id="btn-import">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <span>Importar video</span>
+    </button>
+  </div>
+</header>
+
+<main>
+
+  <div class="hero">
+    <h1>De video a fotogramas<br><em>en segundos.</em></h1>
+    <p>Sube tu video, extrae los frames más representativos y descarga los que necesitas para el agente de IA.</p>
+  </div>
+
+  <!-- PASO 1: UPLOAD -->
+  <section class="upload-section">
+    <div class="step-label">
+      <div class="step-num active">1</div>
+      <div class="step-title active">Sube el video</div>
+    </div>
+
+    <div class="drop-zone" id="drop-zone">
+      <!-- Estado inicial -->
+      <div id="drop-initial">
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 10l4.553-2.07A2 2 0 0122 9.76v4.48a2 2 0 01-2.447 1.83L15 14M3 8a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/>
+          </svg>
+        </div>
+        <div class="drop-label">Arrastra tu video aquí</div>
+        <div class="drop-sub">o <strong>haz clic para seleccionar</strong> · MP4, MOV, WEBM · vertical u horizontal</div>
+      </div>
+
+      <!-- Estado con video -->
+      <div id="drop-video" class="hidden">
+        <div class="video-preview-wrap" id="video-preview-wrap">
+          <video id="video-preview" muted playsinline preload="metadata"></video>
+          <div class="scanner-overlay" id="scanner-overlay">
+            <div class="scanner-line"></div>
+            <div class="scanner-text">Extrayendo fotogramas</div>
+            <div class="scanner-sub" id="scanner-counter">frame 0 / 0</div>
+            <div class="progress-bar-wrap">
+              <div class="progress-bar-fill" id="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+        <div class="video-info-bar">
+          <span class="video-name" id="video-name"></span>
+          <div class="video-meta">
+            <span class="meta-chip ok" id="duration-chip"></span>
+            <span class="meta-chip orient" id="orient-chip"></span>
+            <span class="meta-chip" id="size-chip"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="file-input" accept="video/*">
+
+    <!-- SELECTOR DE CANTIDAD DE FRAMES -->
+    <div class="frame-selector" id="frame-selector">
+      <span class="frame-selector-label">Fotogramas a extraer</span>
+      <select id="frames-count-select">
+        <option value="">— carga un video —</option>
+      </select>
+      <span class="frame-selector-hint" id="frame-selector-hint"></span>
+    </div>
+
+    <button class="extract-btn" id="extract-btn" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M20.188 10.934a8 8 0 1 0-8.122 10.063"/>
+        <path d="M16 19h6m-3-3v6"/>
+      </svg>
+      Extraer fotogramas
+    </button>
+  </section>
+
+  <!-- PASO 2: FRAMES -->
+  <section class="frames-section hidden" id="frames-section">
+    <div class="step-label">
+      <div class="step-num active">2</div>
+      <div class="step-title active">Selecciona los mejores</div>
+    </div>
+
+    <div class="frames-toolbar">
+      <div class="frames-count">
+        <strong id="selected-count">0</strong> seleccionados de <span id="total-count">0</span> fotogramas
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn-ghost" id="select-all-btn">Seleccionar todos</button>
+        <button class="btn-ghost" id="clear-sel-btn">Limpiar selección</button>
+      </div>
+    </div>
+
+    <div class="frames-grid" id="frames-grid"></div>
+  </section>
+
+  <!-- PASO 3: DESCARGA -->
+  <section class="download-section hidden" id="download-section">
+    <div class="step-label">
+      <div class="step-num active">3</div>
+      <div class="step-title active">Descarga</div>
+    </div>
+
+    <div class="download-panel">
+      <div class="download-info">
+        <p>Fotogramas listos</p>
+        <span id="download-desc">Selecciona los que quieres antes de descargar</span>
+      </div>
+      <div class="download-actions">
+        <button class="btn-primary" id="download-selected-btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V3m0 12l-3-3m3 3l3-3M2 17l.621 2.485A2 2 0 004.561 21h14.878a2 2 0 001.94-1.515L22 17"/>
+          </svg>
+          Descargar seleccionados
+        </button>
+        <button class="btn-secondary" id="download-all-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V3m0 12l-3-3m3 3l3-3M2 17l.621 2.485A2 2 0 004.561 21h14.878a2 2 0 001.94-1.515L22 17"/>
+          </svg>
+          Descargar todos
+        </button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- CANVAS OCULTO para captura -->
+<canvas id="capture-canvas" style="display:none"></canvas>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="toast-dot"></div>
+  <span id="toast-msg"></span>
+</div>
+
+<script>
+  // ── ESTADO ──
+  const state = {
+    file: null,
+    duration: 0,
+    isVertical: false,   // true si videoHeight > videoWidth
+    frames: [],
+  };
+
+  // ── ELEMENTOS ──
+  const dropZone       = document.getElementById('drop-zone');
+  const fileInput      = document.getElementById('file-input');
+  const dropInitial    = document.getElementById('drop-initial');
+  const dropVideo      = document.getElementById('drop-video');
+  const videoEl        = document.getElementById('video-preview');
+  const videoWrap      = document.getElementById('video-preview-wrap');
+  const videoName      = document.getElementById('video-name');
+  const durationChip   = document.getElementById('duration-chip');
+  const orientChip     = document.getElementById('orient-chip');
+  const sizeChip       = document.getElementById('size-chip');
+  const extractBtn     = document.getElementById('extract-btn');
+  const frameSelectorWrap = document.getElementById('frame-selector');
+  const framesCountSelect = document.getElementById('frames-count-select');
+  const frameSelectorHint = document.getElementById('frame-selector-hint');
+  const scannerOv      = document.getElementById('scanner-overlay');
+  const scanCounter    = document.getElementById('scanner-counter');
+  const progressFill   = document.getElementById('progress-fill');
+  const framesSection  = document.getElementById('frames-section');
+  const framesGrid     = document.getElementById('frames-grid');
+  const selectedCount  = document.getElementById('selected-count');
+  const totalCount     = document.getElementById('total-count');
+  const selectAllBtn   = document.getElementById('select-all-btn');
+  const clearSelBtn    = document.getElementById('clear-sel-btn');
+  const downloadSec    = document.getElementById('download-section');
+  const dlSelectedBtn  = document.getElementById('download-selected-btn');
+  const dlAllBtn       = document.getElementById('download-all-btn');
+  const downloadDesc   = document.getElementById('download-desc');
+  const canvas         = document.getElementById('capture-canvas');
+  const ctx            = canvas.getContext('2d');
+  const btnReset       = document.getElementById('btn-reset');
+  const btnImport      = document.getElementById('btn-import');
+
+  // ── DRAG & DROP ──
+  dropZone.addEventListener('click', () => {
+    if (!state.file) fileInput.click();
+  });
+
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('video/')) loadVideo(file);
+    else showToast('Solo se aceptan archivos de video', false);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) loadVideo(fileInput.files[0]);
+  });
+
+  // Reiniciar — limpia TODO: video + frames + estado completo
+  btnReset.addEventListener('click', () => {
+    resetAll();
+    showToast('Todo limpio — listo para nuevo video');
+  });
+
+  // Importar — carga un nuevo video; limpia frames pero mantiene la UI de video
+  // (el nuevo video reemplaza al anterior automáticamente en loadVideo)
+  btnImport.addEventListener('click', () => {
+    // Solo limpiar frames si ya había un video cargado
+    if (state.file) {
+      state.frames = [];
+      framesGrid.innerHTML = '';
+      framesSection.classList.add('hidden');
+      downloadSec.classList.add('hidden');
+      frameSelectorWrap.classList.remove('visible');
+      framesCountSelect.innerHTML = '<option value="">— carga un video —</option>';
+      frameSelectorHint.innerHTML = '';
+    }
+    fileInput.click();
+  });
+
+  // ── CARGAR VIDEO ──
+  function loadVideo(file) {
+    state.file = file;
+    const url = URL.createObjectURL(file);
+    videoEl.src = url;
+
+    videoEl.addEventListener('loadedmetadata', () => {
+      state.duration = videoEl.duration;
+
+      // Detectar orientación
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      state.isVertical = vh > vw;
+
+      // Aplicar clases de orientación al preview
+      if (state.isVertical) {
+        videoWrap.classList.add('is-vertical');
+        videoWrap.classList.remove('is-horizontal');
+        orientChip.textContent = '↕ vertical';
+      } else {
+        videoWrap.classList.add('is-horizontal');
+        videoWrap.classList.remove('is-vertical');
+        orientChip.textContent = '↔ horizontal';
+      }
+
+      // Chip de duración — mínimo 3s
+      durationChip.textContent = formatTime(state.duration);
+      if (state.duration < 3) {
+        durationChip.className = 'meta-chip err';
+        showToast('El video debe durar al menos 3 segundos', false);
+        extractBtn.disabled = true;
+      } else if (state.duration > 90) {
+        durationChip.className = 'meta-chip err';
+        showToast('El video no debe superar los 90 segundos', false);
+        extractBtn.disabled = true;
+      } else {
+        durationChip.className = 'meta-chip ok';
+        extractBtn.disabled = false;
+        buildDropdown(state.duration);
+      }
+
+      sizeChip.textContent = formatSize(file.size);
+      videoName.textContent = file.name;
+
+      dropInitial.classList.add('hidden');
+      dropVideo.classList.remove('hidden');
+      dropZone.classList.add('has-video');
+      btnReset.disabled = false;
+
+      // Volver a extraer si ya había frames
+      framesSection.classList.add('hidden');
+      downloadSec.classList.add('hidden');
+      state.frames = [];
+      framesGrid.innerHTML = '';
+
+    }, { once: true });
+  }
+
+  // ── FÓRMULA DE FRAMES POR DURACIÓN EXACTA ──
+  // min = max(2, round(duration × 0.5))
+  // max = round(duration × 1.8)
+  // 5 opciones distribuidas uniformemente, redondeadas a números limpios
+  // Default = segunda opción (conservador pero útil)
+
+  function roundClean(n) {
+    if (n < 10)  return Math.round(n);
+    if (n < 30)  return Math.round(n / 2) * 2;
+    if (n < 80)  return Math.round(n / 5) * 5;
+    return Math.round(n / 10) * 10;
+  }
+
+  function calcFrameOptions(duration) {
+    const minF = Math.max(2, Math.round(duration * 0.5));
+    const maxF = Math.max(minF + 4, Math.round(duration * 1.8));
+    const step = (maxF - minF) / 4;
+
+    let opts = [];
+    for (let i = 0; i < 5; i++) {
+      opts.push(roundClean(minF + step * i));
+    }
+    // Fijar extremos exactos y eliminar duplicados
+    opts[0] = roundClean(minF);
+    opts[4] = roundClean(maxF);
+    opts = [...new Set(opts)].sort((a, b) => a - b);
+
+    const defaultIdx = Math.min(1, opts.length - 1);
+    return { opts, default: opts[defaultIdx] };
+  }
+
+  function buildDropdown(duration) {
+    const { opts, default: def } = calcFrameOptions(duration);
+    framesCountSelect.innerHTML = '';
+    opts.forEach(n => {
+      const opt = document.createElement('option');
+      opt.value = n;
+      const interval = (duration / (n + 1)).toFixed(1);
+      const isDefault = n === def;
+      opt.textContent = `${n} frames  ·  ~cada ${interval}s${isDefault ? '  ★' : ''}`;
+      if (isDefault) opt.selected = true;
+      framesCountSelect.appendChild(opt);
+    });
+    updateHint(duration, def);
+    frameSelectorWrap.classList.add('visible');
+  }
+
+  function updateHint(duration, n) {
+    const { default: def } = calcFrameOptions(duration);
+    const interval = (duration / (n + 1)).toFixed(1);
+    const isDefault = n === def;
+    frameSelectorHint.innerHTML = isDefault
+      ? `<strong>${n} frames</strong> · cada ~${interval}s <span class="default-badge">default</span>`
+      : `<strong>${n} frames</strong> · cada ~${interval}s`;
+  }
+
+  framesCountSelect.addEventListener('change', () => {
+    updateHint(state.duration, parseInt(framesCountSelect.value));
+  });
+
+  // ── TIMESTAMPS con clamp de seguridad ──
+  // La fórmula step = duration/(n+1) garantiza matemáticamente que ningún
+  // timestamp supera la duración. El clamp es defensa extra contra edge
+  // cases de browsers donde currentTime > duration causa loop al inicio.
+  function getTimestamps(duration) {
+    const n = parseInt(framesCountSelect.value) || calcFrameOptions(duration).default;
+    const step = duration / (n + 1);
+    const maxTs = duration - 0.1; // clamp de seguridad
+    return Array.from({ length: n }, (_, i) => {
+      const t = parseFloat(((i + 1) * step).toFixed(2));
+      return Math.min(t, maxTs);
+    });
+  }
+
+  // ── EXTRAER ──
+  extractBtn.addEventListener('click', extractFrames);
+
+  async function extractFrames() {
+    if (!state.file || state.duration < 3) return;
+
+    const timestamps = getTimestamps(state.duration);
+    state.frames = [];
+
+    scannerOv.classList.add('active');
+    extractBtn.disabled = true;
+    framesSection.classList.add('hidden');
+    downloadSec.classList.add('hidden');
+    framesGrid.innerHTML = '';
+
+    for (let i = 0; i < timestamps.length; i++) {
+      const t = timestamps[i];
+      scanCounter.textContent = `frame ${i + 1} / ${timestamps.length}`;
+      progressFill.style.width = `${((i + 1) / timestamps.length) * 100}%`;
+      const dataUrl = await captureFrame(videoEl, t);
+      state.frames.push({ dataUrl, time: t, selected: false });
+    }
+
+    scannerOv.classList.remove('active');
+    progressFill.style.width = '0%';
+
+    renderFrames();
+
+    framesSection.classList.remove('hidden');
+    downloadSec.classList.remove('hidden');
+    framesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    extractBtn.disabled = false;
+    extractBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;stroke:white">
+        <circle cx="12" cy="12" r="3"/><path d="M20.188 10.934a8 8 0 1 0-8.122 10.063"/><path d="M16 19h6m-3-3v6"/>
+      </svg>
+      Volver a extraer`;
+  }
+
+  function captureFrame(video, time) {
+    return new Promise((resolve) => {
+      const onSeeked = () => {
+        video.removeEventListener('seeked', onSeeked);
+        requestAnimationFrame(() => {
+          canvas.width  = video.videoWidth  || 640;
+          canvas.height = video.videoHeight || 360;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.88));
+        });
+      };
+      video.addEventListener('seeked', onSeeked);
+      video.currentTime = time;
+    });
+  }
+
+  // ── RENDER GRID ──
+  function renderFrames() {
+    framesGrid.innerHTML = '';
+
+    // Clases de grid y card según orientación
+    const gridClass = state.isVertical ? 'grid-vertical' : 'grid-horizontal';
+    const cardClass = state.isVertical ? 'card-vertical'  : 'card-horizontal';
+    framesGrid.className = `frames-grid ${gridClass}`;
+
+    state.frames.forEach((frame, i) => {
+      const card = document.createElement('div');
+      card.className = `frame-card ${cardClass}` + (frame.selected ? ' selected' : '');
+      card.innerHTML = `
+        <img src="${frame.dataUrl}" alt="Frame ${i+1}" loading="lazy">
+        <div class="frame-timecode">${formatTime(frame.time)}</div>
+        <div class="frame-check">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </div>
+      `;
+      card.addEventListener('click', () => toggleFrame(i, card));
+      framesGrid.appendChild(card);
+    });
+    updateCounts();
+  }
+
+  function toggleFrame(i, card) {
+    state.frames[i].selected = !state.frames[i].selected;
+    card.classList.toggle('selected', state.frames[i].selected);
+    updateCounts();
+  }
+
+  function updateCounts() {
+    const sel = state.frames.filter(f => f.selected).length;
+    selectedCount.textContent = sel;
+    totalCount.textContent = state.frames.length;
+    dlSelectedBtn.disabled = sel === 0;
+    downloadDesc.textContent = sel > 0
+      ? `${sel} imagen${sel > 1 ? 'es' : ''} lista${sel > 1 ? 's' : ''} para descargar`
+      : 'Selecciona los frames que quieres antes de descargar';
+  }
+
+  // ── SELECCIONAR / LIMPIAR SELECCIÓN ──
+  selectAllBtn.addEventListener('click', () => {
+    state.frames.forEach(f => { f.selected = true; });
+    document.querySelectorAll('.frame-card').forEach(c => c.classList.add('selected'));
+    updateCounts();
+  });
+
+  clearSelBtn.addEventListener('click', () => {
+    state.frames.forEach(f => { f.selected = false; });
+    document.querySelectorAll('.frame-card').forEach(c => c.classList.remove('selected'));
+    updateCounts();
+  });
+
+  // ── DESCARGA ──
+  dlSelectedBtn.addEventListener('click', () => {
+    downloadFrames(state.frames.filter(f => f.selected), 'seleccionados');
+  });
+  dlAllBtn.addEventListener('click', () => {
+    downloadFrames(state.frames, 'todos');
+  });
+
+  async function downloadFrames(frames, label) {
+    if (frames.length === 0) return;
+
+    if (frames.length === 1) {
+      const a = document.createElement('a');
+      a.href = frames[0].dataUrl;
+      a.download = `metiche-frame-${formatTimeFile(frames[0].time)}.jpg`;
+      a.click();
+      showToast('Fotograma descargado ✓');
+      return;
+    }
+
+    showToast('Preparando ZIP...');
+    const zip = new JSZip();
+    const folder = zip.folder('metiche-frames');
+    frames.forEach((f, i) => {
+      const base64 = f.dataUrl.split(',')[1];
+      folder.file(`frame-${String(i+1).padStart(2,'0')}-${formatTimeFile(f.time)}.jpg`, base64, { base64: true });
+    });
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `metiche-frames-${label}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`${frames.length} fotogramas descargados ✓`);
+  }
+
+  // ── RESET COMPLETO ──
+  function resetAll() {
+    state.file = null;
+    state.duration = 0;
+    state.isVertical = false;
+    state.frames = [];
+    videoEl.src = '';
+    framesGrid.innerHTML = '';
+    framesSection.classList.add('hidden');
+    downloadSec.classList.add('hidden');
+    dropInitial.classList.remove('hidden');
+    dropVideo.classList.add('hidden');
+    dropZone.classList.remove('has-video');
+    videoWrap.classList.remove('is-vertical', 'is-horizontal');
+    extractBtn.disabled = true;
+    extractBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;stroke:white">
+        <circle cx="12" cy="12" r="3"/><path d="M20.188 10.934a8 8 0 1 0-8.122 10.063"/><path d="M16 19h6m-3-3v6"/>
+      </svg>
+      Extraer fotogramas`;
+    frameSelectorWrap.classList.remove('visible');
+    framesCountSelect.innerHTML = '<option value="">— carga un video —</option>';
+    frameSelectorHint.innerHTML = '';
+    fileInput.value = '';
+    btnReset.disabled = true;
+  }
+
+  // ── HELPERS ──
+  function formatTime(s) {
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    const ds  = Math.round((s % 1) * 10);
+    if (m > 0) return `${m}:${String(sec).padStart(2,'0')}`;
+    return `0:${String(sec).padStart(2,'0')}.${ds}`;
+  }
+
+  function formatTimeFile(s) {
+    return String(Math.floor(s)).padStart(3,'0') + 's';
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  let toastTimer;
+  function showToast(msg, success = true) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    toast.className = 'toast show' + (success ? ' success' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+  }
+</script>
+</body>
+</html>
